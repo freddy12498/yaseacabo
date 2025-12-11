@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Instituto Vida Nueva - Control de Temperatura</title>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #e4f1fe;
+        margin: 0;
+        padding: 0;
+    }
+
+    header {
+        background: #004aad;
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 26px;
+        font-weight: bold;
+    }
+
+    #devs {
+        text-align:center;
+        margin-top: 5px;
+        font-size: 16px;
+        color: #dbe9ff;
+        letter-spacing: 1px;
+    }
+
+    .container {
+        padding: 25px;
+        max-width: 650px;
+        margin: auto;
+        background: white;
+        margin-top: 30px;
+        border-radius: 15px;
+        box-shadow: 0 0 20px rgba(0,0,0,0.2);
+    }
+
+    h2 { color: #004aad; }
+
+    button {
+        padding: 15px;
+        margin: 10px;
+        font-size: 18px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: bold;
+        color: white;
+    }
+
+    .autoBtn { background: #007bff; }
+    .manualBtn { background: #ff9900; }
+    .highBtn { background: #ff3b3b; }
+    .lowBtn { background: #009933; }
+
+    #status, #conexionStatus {
+        font-size: 22px;
+        padding: 10px;
+        text-align: center;
+        font-weight: bold;
+        margin-bottom: 15px;
+        border-radius: 10px;
+        color:white;
+    }
+
+    .ok { background: #28a745; }
+    .bad { background: #dc3545; }
+
+    .ledBox {
+        padding: 15px;
+        font-size: 20px;
+        margin: 15px 0;
+        border-radius: 10px;
+        text-align: center;
+        color: white;
+        font-weight: bold;
+    }
+
+    #ledHigh { background: #ff4d4d; }
+    #ledLow { background: #33cc33; }
+
+    #passwordBox {
+        display:none;
+        text-align:center;
+        margin-top:20px;
+    }
+
+    input {
+        padding: 10px;
+        font-size: 17px;
+        border-radius: 8px;
+        border: 1px solid gray;
+        width: 60%;
+    }
+</style>
+</head>
+
+<body>
+
+<header>
+    Instituto Vida Nueva  
+    <div id="devs">Desarrolladores: Dilan & René</div>
+</header>
+
+<div class="container">
+
+    <h2>Estado de Conexión</h2>
+    <div id="conexionStatus" class="bad">Desconectado</div>
+
+    <h2>Temperatura Promedio</h2>
+    <h1 id="promedio">---</h1>
+
+    <h2>Indicadores de LEDs</h2>
+    <div id="ledHigh" class="ledBox">LED ALTO: OFF</div>
+    <div id="ledLow" class="ledBox">LED BAJO: OFF</div>
+
+    <h2>Modo de operación</h2>
+    <div id="status">---</div>
+
+    <button class="autoBtn" onclick="ponerAutomatico()">Automático</button>
+    <button class="manualBtn" onclick="solicitarContraseña()">Manual</button>
+
+    <div id="manualControls" style="display:none;">
+        <h2>Control Manual</h2>
+        <button class="highBtn" onclick="setMode('HIGH')">Encender LED >28°C</button>
+        <button class="lowBtn" onclick="setMode('LOW')">Encender LED <23°C</button>
+    </div>
+
+    <div id="passwordBox">
+        <h3>Ingrese contraseña:</h3>
+        <input type="password" id="pass">
+        <br><br>
+        <button class="manualBtn" onclick="verificarPassword()">Entrar</button>
+    </div>
+
+</div>
+
+<script type="module">
+
+// Firebase SDK
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAInFQitsZNoWBJ0_Ss7Y2TBBRLWUtTaZk",
+    authDomain: "la-ultimita-y-nos-vamos.firebaseapp.com",
+    databaseURL: "https://la-ultimita-y-nos-vamos-default-rtdb.firebaseio.com",
+    projectId: "la-ultimita-y-nos-vamos",
+    storageBucket: "la-ultimita-y-nos-vamos.firebasestorage.app",
+    messagingSenderId: "700588008744",
+    appId: "1:700588008744:web:f4535e24e1c48400d5dc1d"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ----- ESTADO DE CONEXIÓN -----
+onValue(ref(db, "conexion/estado"), (snapshot) => {
+    let box = document.getElementById("conexionStatus");
+    if (snapshot.exists() && snapshot.val() === "Conectado") {
+        box.innerText = "Conectado";
+        box.className = "ok";
+    } else {
+        box.innerText = "Desconectado";
+        box.className = "bad";
+    }
+});
+
+// ----- LED HIGH -----
+onValue(ref(db, "led/high"), (snap) => {
+    document.getElementById("ledHigh").innerText =
+        "LED ALTO: " + (snap.val() === "ON" ? "ENCENDIDO" : "APAGADO");
+});
+
+// ----- LED LOW -----
+onValue(ref(db, "led/low"), (snap) => {
+    document.getElementById("ledLow").innerText =
+        "LED BAJO: " + (snap.val() === "ON" ? "ENCENDIDO" : "APAGADO");
+});
+
+// ----- PROMEDIO -----
+onValue(ref(db, "sensores/promedio"), snap => {
+    if (snap.exists()) {
+        document.getElementById("promedio").innerText =
+            snap.val().toFixed(2) + "°C";
+    }
+});
+
+// ----- ESTADO -----
+onValue(ref(db, "estado"), snap => {
+    if (snap.exists()) {
+        document.getElementById("status").innerText = 
+            "Estado: " + snap.val();
+    }
+});
+
+// ----- MODO AUTOMÁTICO -----
+function ponerAutomatico() {
+    set(ref(db, "control/mode"), "AUTO");
+    document.getElementById("manualControls").style.display = "none";
+    document.getElementById("passwordBox").style.display = "none";
+}
+window.ponerAutomatico = ponerAutomatico;
+
+// ----- PEDIR CONTRASEÑA PARA MANUAL -----
+window.solicitarContraseña = () => {
+    document.getElementById("passwordBox").style.display = "block";
+};
+
+window.verificarPassword = () => {
+    if (document.getElementById("pass").value === "1234") {
+        set(ref(db, "control/mode"), "MANUAL");
+        document.getElementById("manualControls").style.display = "block";
+        document.getElementById("passwordBox").style.display = "none";
+    } else {
+        alert("Contraseña incorrecta");
+    }
+};
+
+// ----- MODO MANUAL (HIGH o LOW) -----
+window.setMode = modo => set(ref(db, "control/mode"), modo);
+
+</script>
+
+</body>
+</html>
